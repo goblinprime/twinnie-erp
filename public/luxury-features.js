@@ -59,6 +59,9 @@ window.__TWINIE_EXTENSIONS__ = function(ctx){
   w.document.open();w.document.write(html);w.document.close();
  }
  document.addEventListener('click',function(e){const b=e.target.closest('[data-receipt]');if(b)openReceipt(b.getAttribute('data-receipt'))});
+ const previewMode=location.hostname.endsWith('.vercel.app')&&location.hostname!=='twinnie-orpin.vercel.app';
+ Store.readOnlyPreview=previewMode;
+ if(previewMode){Object.keys(Views).forEach(function(k){const render=Views[k].render;if(typeof render==='function')Views[k].render=function(){return '<div class="preview-banner">PREVIEW ONLY · READ-ONLY · Data za production hazibadilishwi</div>'+render.call(this)}})}
  /* Dashboard adds transparent business metrics; existing cards and charts remain. */
  const homeRender=Views.home.render.bind(Views.home);
  Views.home.render=function(){const base=homeRender();const m=metrics();return base+'<div class="feature-grid" style="margin-bottom:16px"><div class="feature-card"><h3>Matumizi yaliyorekodiwa</h3><div class="big">'+fmt(m.expenses||0)+'</div><div class="note">Gharama za biashara</div></div><div class="feature-card"><h3>Faida halisi</h3><div class="big">'+fmt((m.profit||0)-(m.expenses||0))+'</div><div class="note">Baada ya matumizi</div></div></div>'};
