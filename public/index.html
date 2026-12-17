@@ -335,7 +335,7 @@ const Views={
   if(!('serviceWorker' in navigator)||!('PushManager' in window)||!('Notification' in window))throw new Error('Kifaa au browser hii haiungi mkono push notifications.');
   const permission=await Notification.requestPermission();if(permission!=='granted')throw new Error('Ruhusa ya notifications haijatolewa.');
   const reg=await navigator.serviceWorker.register('/sw.js');await navigator.serviceWorker.ready;
-  const keyRes=await fetch(window.TWINNIE_SUPABASE.url+'/functions/v1/notify-owner-sale',{headers:{apikey:window.TWINNIE_SUPABASE.publishableKey}});
+  const {data:{session}}=await sb.auth.getSession();const keyRes=await fetch(window.TWINNIE_SUPABASE.url+'/functions/v1/notify-owner-sale',{headers:{apikey:window.TWINNIE_SUPABASE.publishableKey,Authorization:'Bearer '+session.access_token}});
   const keyData=await keyRes.json();if(!keyRes.ok||!keyData.publicKey)throw new Error(keyData.error||'Push server haijawekwa tayari.');
   const key=keyData.publicKey,pad='='.repeat((4-key.length%4)%4),raw=Uint8Array.from(atob((key+pad).replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
   let sub=await reg.pushManager.getSubscription();if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:raw});
