@@ -1,0 +1,9 @@
+project_id = "rnhkmbthminsyscaxtbr"
+
+[auth.passkey]
+enabled = true
+
+[auth.webauthn]
+rp_display_name = "Twinie Mtumba Store"
+rp_id = "twinnie-orpin.vercel.app"
+rp_origins = ["https://twinnie-orpin.vercel.app"]
