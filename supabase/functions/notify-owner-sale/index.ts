@@ -53,6 +53,12 @@ Deno.serve(async (req) => {
     const sale = (row.payload?.sales || []).find((entry: Record<string, unknown>) => entry.id === saleId);
     if (!sale || sale.sellerId !== caller.id) return json({ error: "Sale not found for this cashier." }, 404, origin);
 
+    const { error: dedupeError } = await admin.from("owner_sale_push_events").insert({ sale_id: saleId });
+    if (dedupeError) {
+      if (dedupeError.code === "23505") return json({ sent: 0, alreadySent: true }, 200, origin);
+      throw dedupeError;
+    }
+
     const { data: owners, error: ownersError } = await admin.from("profiles").select("id").eq("role", "owner");
     if (ownersError) throw ownersError;
     const ownerIds = (owners || []).map((owner: { id: string }) => owner.id);
