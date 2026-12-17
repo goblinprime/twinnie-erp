@@ -204,6 +204,7 @@ const Store={state:null,role:null,user:null,
   const {data:row,error:se}=await sb.from('erp_state').select('payload').eq('id',1).maybeSingle();
   if(se)throw se;
   this.state=row?.payload||{opening:0,items:[],sales:[],restocks:[]};
+  this.state.customers=Array.isArray(this.state.customers)?this.state.customers:[];this.state.expenses=Array.isArray(this.state.expenses)?this.state.expenses:[];this.state.activity=Array.isArray(this.state.activity)?this.state.activity:[];
   $('#roleLabel').textContent=this.role==='owner'?'Owner':'Cashier';
   $('#logout').style.display='inline-block';draw();
  },
@@ -220,15 +221,16 @@ const Store={state:null,role:null,user:null,
 
 /* ===== 3. Hesabu na vitendo ===== */
 function metrics(){const s=Store.state;
- const inflow=sum(s.sales,x=>x.total),cogs=sum(s.sales,x=>x.cost),out=sum(s.restocks,x=>x.total),rec=sum(s.restocks.filter(r=>r.source==='sales'),x=>x.total);
- return{inflow,profit:inflow-cogs,out,rec,fromCap:out-rec,cash:s.opening+inflow-out,surplus:inflow-rec,recPct:inflow?rec/inflow:0}}
+ const inflow=sum(s.sales,x=>x.total),cogs=sum(s.sales,x=>x.cost),out=sum(s.restocks,x=>x.total),rec=sum(s.restocks.filter(r=>r.source==='sales'),x=>x.total),expenses=sum(s.expenses||[],x=>+x.amount||0);
+ return{inflow,profit:inflow-cogs,netProfit:inflow-cogs-expenses,expenses,out,rec,fromCap:out-rec,cash:s.opening+inflow-out-expenses,surplus:inflow-rec,recPct:inflow?rec/inflow:0}}
 const status=i=>i.pcs<=0?['Imeisha','bad']:i.pcs<=i.min?['Inaisha','warn']:['Sawa','ok'];
 async function recordSale(itemId,type,qty,price){
  const it=Store.state.items.find(i=>i.id===itemId),p=piecesOf(it,type,qty);
  if(!(qty>0)||!(price>=0))return'Weka idadi na bei sahihi.';
  if(p>it.pcs)return`Mzigo hautoshi. Vipande vilivyobaki ni ${num(it.pcs)}.`;
  it.pcs-=p;
- const sale={id:uid(),date:day(0),item:it.id,name:it.name,type,qty,price,total:qty*price,cost:p*it.cost/it.ppb,sellerId:Store.user.id};
+ const customer=(Store.state.customers||[]).find(c=>c.id===window.__twinieCustomerId);
+ const sale={id:uid(),date:day(0),item:it.id,name:it.name,type,qty,price,total:qty*price,cost:p*it.cost/it.ppb,sellerId:Store.user.id,...(customer?{customerId:customer.id,customerName:customer.name}:{})};
  Store.state.sales.push(sale);
  try{await Store.save()}catch(e){return "Imeshindikana kuhifadhi: "+e.message}
  Store.lastSaleNotificationError=null;
