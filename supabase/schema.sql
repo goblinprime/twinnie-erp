@@ -81,8 +81,16 @@ begin
      or jsonb_array_length(v_new_restocks) < jsonb_array_length(v_old_restocks) then
     raise exception 'Cashier cannot delete transaction history';
   end if;
-  if v_new_sales - 0 <> v_old_sales then raise exception 'Existing sales cannot be changed'; end if;
-  if v_new_restocks - 0 <> v_old_restocks then raise exception 'Existing restocks cannot be changed'; end if;
+  if jsonb_array_length(v_old_sales) > 0 then
+    for v_i in 0..jsonb_array_length(v_old_sales)-1 loop
+      if v_new_sales->v_i is distinct from v_old_sales->v_i then raise exception 'Existing sales cannot be changed'; end if;
+    end loop;
+  end if;
+  if jsonb_array_length(v_old_restocks) > 0 then
+    for v_i in 0..jsonb_array_length(v_old_restocks)-1 loop
+      if v_new_restocks->v_i is distinct from v_old_restocks->v_i then raise exception 'Existing restocks cannot be changed'; end if;
+    end loop;
+  end if;
   v_old_items := v_old->'items';
   v_new_items := p_payload->'items';
   if jsonb_array_length(v_old_items) <> jsonb_array_length(v_new_items) then raise exception 'Cashier cannot add or remove products'; end if;
