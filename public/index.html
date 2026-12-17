@@ -300,7 +300,7 @@ $('#th').onclick=()=>{const n=document.documentElement.dataset.theme==='gold'?'e
 $('#rf').onclick=async()=>{const b=$('#rf');b.disabled=true;try{await Store.loadRemote();toast('Data zimesasishwa.')}catch(e){toast('Imeshindikana kusasisha: '+e.message)}finally{b.disabled=false}};
 addEventListener('hashchange',()=>{if(Store.user)draw()});
 ['gesturestart','gesturechange','gestureend'].forEach(g=>document.addEventListener(g,e=>e.preventDefault()));
-Store.init().then(()=>{$('#mode').textContent='Imeunganishwa na Supabase';}).catch(e=>renderLogin('Hitilafu ya kuunganisha: '+e.message));
+Store.init().catch(e=>renderLogin('Hitilafu ya kuunganisha: '+e.message));
 </script>
 </body>
 </html>
