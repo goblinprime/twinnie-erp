@@ -49,7 +49,7 @@ Deno.serve(async (req) => {
     const body = await req.json();
     const email = String(body.email || "").trim().toLowerCase();
     const password = String(body.password || "");
-    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error("Enter a valid Cashier email");
+    if (!email || !/^[^\s@]+@[^\s@]+$/.test(email)) throw new Error("Enter a valid Cashier email");
     if (password.length < 10) throw new Error("Password must contain at least 10 characters");
 
     const { data: users, error: usersError } = await admin.auth.admin.listUsers({ page: 1, perPage: 1000 });
