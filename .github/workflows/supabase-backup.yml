@@ -1,0 +1,45 @@
+name: Encrypted Supabase database backup
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 2 * * *"
+
+permissions:
+  contents: read
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+
+      - name: Create encrypted database dump
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          BACKUP_ENCRYPTION_PASSPHRASE: ${{ secrets.BACKUP_ENCRYPTION_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          test -n "$SUPABASE_DB_URL"
+          test -n "$BACKUP_ENCRYPTION_PASSPHRASE"
+          mkdir -p backup
+          pg_dump --no-owner --no-acl --format=custom \
+            --file=backup/twinnie.dump "$SUPABASE_DB_URL"
+          openssl enc -aes-256-cbc -salt -pbkdf2 \
+            -in backup/twinnie.dump \
+            -out backup/twinnie.dump.enc \
+            -pass env:BACKUP_ENCRYPTION_PASSPHRASE
+          sha256sum backup/twinnie.dump.enc > backup/SHA256SUMS
+          rm backup/twinnie.dump
+
+      - name: Store encrypted backup artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: twinnie-supabase-backup-${{ github.run_id }}
+          path: backup/
+          if-no-files-found: error
+          retention-days: 90
