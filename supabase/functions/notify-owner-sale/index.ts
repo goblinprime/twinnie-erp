@@ -27,7 +27,7 @@ Deno.serve(async (req) => {
     return json({ publicKey }, 200, origin);
   }
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405, origin);
-  if (!publicKey || !privateKey) return json({ error: "Push notifications are not configured yet." }, 503);
+  if (!publicKey || !privateKey) return json({ error: "Push notifications are not configured yet." }, 503, origin);
 
   try {
     const authHeader = req.headers.get("Authorization");
