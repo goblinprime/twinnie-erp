@@ -185,7 +185,7 @@ begin
   values (1, p_payload, now(), auth.uid())
   on conflict (id) do update set payload = excluded.payload, updated_at = now(), updated_by = auth.uid();
 end;
-$;
+$$;
 
 revoke all on function public.save_erp_state(jsonb) from public;
 grant execute on function public.save_erp_state(jsonb) to authenticated;
