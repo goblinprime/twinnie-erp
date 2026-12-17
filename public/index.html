@@ -130,6 +130,7 @@ body.login-view #authBox:before{content:"";position:absolute;top:0;left:0;right:
 @media(max-width:600px){body.login-view #authBox{margin:clamp(22px,7vh,54px) auto 28px;padding:26px 22px;border-radius:20px}body.login-view .bar{padding-inline:14px}}
 </style>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet"><script>try{document.documentElement.dataset.theme=localStorage.getItem("twinie-theme")==="emerald"?"emerald":"gold"}catch(e){}</script>
+<link rel="stylesheet" href="/luxury.css">
 </head>
 <body>
 <header>
@@ -157,6 +158,7 @@ body.login-view #authBox:before{content:"";position:absolute;top:0;left:0;right:
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="/supabase-config.js"></script>
+<script src="/luxury-features.js"></script>
 <script>
 /* ===== 1. Vifaa ===== */
 const $=s=>document.querySelector(s);
@@ -186,13 +188,13 @@ const Seed={make(){
 const sb=window.supabase.createClient(window.TWINNIE_SUPABASE.url,window.TWINNIE_SUPABASE.publishableKey,{auth:{experimental:{passkey:true}}});
 const Store={state:null,role:null,user:null,
  async login(email,password){const {error}=await sb.auth.signInWithPassword({email,password});if(error)throw error},
- async changeOwnPassword(password){const {error}=await sb.auth.updateUser({password});if(error)throw error},
- async registerPasskey(){const {data,error}=await sb.auth.registerPasskey();if(error)throw error;return data},
+ async changeOwnPassword(password){if(this.readOnlyPreview)throw new Error('Preview mode: mabadiliko yamezimwa ili kulinda production.');const {error}=await sb.auth.updateUser({password});if(error)throw error},
+ async registerPasskey(){if(this.readOnlyPreview)throw new Error('Preview mode: usajili wa passkey umezimwa.');const {data,error}=await sb.auth.registerPasskey();if(error)throw error;return data},
  async listPasskeys(){const {data,error}=await sb.auth.passkey.list();if(error)throw error;return data||[]},
- async deletePasskey(id){const {error}=await sb.auth.passkey.delete({passkeyId:id});if(error)throw error},
+ async deletePasskey(id){if(this.readOnlyPreview)throw new Error('Preview mode: mabadiliko ya akaunti yamezimwa.');const {error}=await sb.auth.passkey.delete({passkeyId:id});if(error)throw error},
  async signInPasskey(){const {error}=await sb.auth.signInWithPasskey();if(error)throw error},
- async updateCashierPassword(email,password){const {data:{session}}=await sb.auth.getSession();const {data,error}=await sb.functions.invoke('owner-update-cashier-password',{body:{email,password},headers:{Authorization:'Bearer '+session.access_token}});if(error)throw error;if(data?.error)throw new Error(data.error);return data},
-  async notifyOwnerSale(saleId){const {data,error}=await sb.functions.invoke('notify-owner-sale',{body:{saleId}});if(error)throw error;if(data?.error)throw new Error(data.error);return data},
+ async updateCashierPassword(email,password){if(this.readOnlyPreview)throw new Error('Preview mode: mabadiliko ya akaunti yamezimwa.');const {data:{session}}=await sb.auth.getSession();const {data,error}=await sb.functions.invoke('owner-update-cashier-password',{body:{email,password},headers:{Authorization:'Bearer '+session.access_token}});if(error)throw error;if(data?.error)throw new Error(data.error);return data},
+  async notifyOwnerSale(saleId){if(this.readOnlyPreview)throw new Error('Preview mode: notifications za production hazitumwi.');const {data,error}=await sb.functions.invoke('notify-owner-sale',{body:{saleId}});if(error)throw error;if(data?.error)throw new Error(data.error);return data},
  async logout(){await sb.auth.signOut();this.user=null;this.role=null;this.state=null;renderLogin()},
  async loadRemote(){
   const {data:{user},error:ue}=await sb.auth.getUser();if(ue||!user){renderLogin();return}
@@ -202,10 +204,12 @@ const Store={state:null,role:null,user:null,
   const {data:row,error:se}=await sb.from('erp_state').select('payload').eq('id',1).maybeSingle();
   if(se)throw se;
   this.state=row?.payload||{opening:0,items:[],sales:[],restocks:[]};
+  this.state.customers=Array.isArray(this.state.customers)?this.state.customers:[];this.state.expenses=Array.isArray(this.state.expenses)?this.state.expenses:[];this.state.activity=Array.isArray(this.state.activity)?this.state.activity:[];
   $('#roleLabel').textContent=this.role==='owner'?'Owner':'Cashier';
   $('#logout').style.display='inline-block';draw();
  },
  async save(){
+  if(this.readOnlyPreview)throw new Error('Preview mode ni read-only; data za production hazibadilishwi.');
   const {error}=await sb.rpc('save_erp_state',{p_payload:this.state});
   if(error){await this.loadRemote();throw error}
  },
@@ -218,21 +222,24 @@ const Store={state:null,role:null,user:null,
 
 /* ===== 3. Hesabu na vitendo ===== */
 function metrics(){const s=Store.state;
- const inflow=sum(s.sales,x=>x.total),cogs=sum(s.sales,x=>x.cost),out=sum(s.restocks,x=>x.total),rec=sum(s.restocks.filter(r=>r.source==='sales'),x=>x.total);
- return{inflow,profit:inflow-cogs,out,rec,fromCap:out-rec,cash:s.opening+inflow-out,surplus:inflow-rec,recPct:inflow?rec/inflow:0}}
+ const inflow=sum(s.sales,x=>x.total),cogs=sum(s.sales,x=>x.cost),out=sum(s.restocks,x=>x.total),rec=sum(s.restocks.filter(r=>r.source==='sales'),x=>x.total),expenses=sum(s.expenses||[],x=>+x.amount||0);
+ return{inflow,profit:inflow-cogs,netProfit:inflow-cogs-expenses,expenses,out,rec,fromCap:out-rec,cash:s.opening+inflow-out-expenses,surplus:inflow-rec,recPct:inflow?rec/inflow:0}}
 const status=i=>i.pcs<=0?['Imeisha','bad']:i.pcs<=i.min?['Inaisha','warn']:['Sawa','ok'];
 async function recordSale(itemId,type,qty,price){
+ if(Store.readOnlyPreview)return 'Preview mode ni read-only; mauzo ya majaribio hayahifadhiwi.';
  const it=Store.state.items.find(i=>i.id===itemId),p=piecesOf(it,type,qty);
  if(!(qty>0)||!(price>=0))return'Weka idadi na bei sahihi.';
  if(p>it.pcs)return`Mzigo hautoshi. Vipande vilivyobaki ni ${num(it.pcs)}.`;
  it.pcs-=p;
- const sale={id:uid(),date:day(0),item:it.id,name:it.name,type,qty,price,total:qty*price,cost:p*it.cost/it.ppb,sellerId:Store.user.id};
+ const customer=(Store.state.customers||[]).find(c=>c.id===window.__twinieCustomerId);
+ const sale={id:uid(),date:day(0),item:it.id,name:it.name,type,qty,price,total:qty*price,cost:p*it.cost/it.ppb,sellerId:Store.user.id,...(customer?{customerId:customer.id,customerName:customer.name}:{})};
  Store.state.sales.push(sale);
  try{await Store.save()}catch(e){return "Imeshindikana kuhifadhi: "+e.message}
  Store.lastSaleNotificationError=null;
  if(Store.role==='cashier'){try{await Store.notifyOwnerSale(sale.id)}catch(e){Store.lastSaleNotificationError=e.message}}
  return null}
 async function receiveStock(f){
+ if(Store.readOnlyPreview)return 'Preview mode ni read-only; stock ya majaribio haihifadhiwi.';
  const s=Store.state;let it=s.items.find(i=>i.id===f.item);
  if(f.item==='new'){
   if(Store.role!=='owner')return'Mmiliki pekee ndiye anaweza kuongeza bidhaa mpya.';
@@ -315,10 +322,10 @@ const Views={
  pricing:{t:'Bei',roles:['owner'],render(){
   const rows=Store.state.items.map(i=>`<tr><td>${esc(i.name)}</td>`+['pBale','pHalf','pJumla','pRetail'].map(k=>`<td><input type="number" min="0" data-id="${i.id}" data-k="${k}" value="${i[k]}" style="min-width:100px;text-align:right"></td>`).join('')+`</tr>`).join('');
   return head('Bei','Bei za belo na nusu belo ni kwa belo. Jumla na rejareja ni kwa kipande.')+`<div class="panel">${tbl(['Bidhaa','Belo nzima','Nusu belo','Jumla','Rejareja'],rows)}</div><button class="btn" id="savePrices">Hifadhi bei</button>`},
-  bind(){$('#savePrices').onclick=async()=>{document.querySelectorAll('[data-id]').forEach(e=>{Store.state.items.find(i=>i.id===e.dataset.id)[e.dataset.k]=+e.value||0});try{await Store.save();toast('Bei zimehifadhiwa.')}catch(e){toast('Hitilafu: '+e.message)}}}},
+  bind(){$('#savePrices').onclick=async()=>{if(Store.readOnlyPreview)return toast('Preview mode ni read-only.');document.querySelectorAll('[data-id]').forEach(e=>{Store.state.items.find(i=>i.id===e.dataset.id)[e.dataset.k]=+e.value||0});try{await Store.save();toast('Bei zimehifadhiwa.')}catch(e){toast('Hitilafu: '+e.message)}}}},
  settings:{t:'Settings',roles:['owner'],render(){return head('Mipangilio','Usalama, akaunti na muonekano wa duka.')+`
  <div class="settings-grid">
- <section class="panel pad"><h2>Muonekano wa duka</h2><p class="note">Chagua theme unayoipenda.</p><div class="settings-actions"><button class="btn alt" id="themeGold" type="button">Dhahabu Usiku</button><button class="btn alt" id="themeGreen" type="button">Zumaridi Mchana</button></div></section>
+ <section class="panel pad"><h2>Muonekano wa duka</h2><p class="note">Chagua theme unayoipenda.</p><div class="settings-actions"><button class="btn alt" id="themeGold" type="button">Luxury Light</button><button class="btn alt" id="themeGreen" type="button">Luxury Dark</button></div></section>
  <section class="panel pad"><h2>Badili password ya Owner</h2><p class="note">Password iwe na angalau herufi 10.</p><form id="ownerPassForm" class="f"><div><label for="ownerNewPass">Password mpya</label><input id="ownerNewPass" type="password" minlength="10" autocomplete="new-password" required></div><div><label for="ownerConfirmPass">Rudia password</label><input id="ownerConfirmPass" type="password" minlength="10" autocomplete="new-password" required></div><button class="btn" type="submit">Hifadhi password</button></form></section>
  <section class="panel pad"><h2>Password ya Cashier</h2><p class="note">Owner pekee anaweza kubadilisha password ya Cashier.</p><form id="cashierPassForm" class="f"><div><label for="cashierEmail">Barua pepe ya Cashier</label><input id="cashierEmail" type="email" required></div><div><label for="cashierNewPass">Password mpya</label><input id="cashierNewPass" type="password" minlength="10" autocomplete="new-password" required></div><button class="btn" type="submit">Badilisha password ya Cashier</button></form></section>
  <section class="panel pad"><h2>Passkey / Biometric login</h2><p class="note">Face ID, Touch ID, fingerprint au PIN ya kifaa.</p><button class="btn" id="addPasskey" type="button">Sajili Passkey kwenye kifaa hiki</button><div id="passkeyList" class="passkey-list"><p class="note">Inapakia...</p></div></section>
@@ -331,7 +338,7 @@ const Views={
  const load=async()=>{try{const keys=await Store.listPasskeys();$('#passkeyList').innerHTML=keys.length?keys.map(k=>`<div class="passkey-row"><span><b>${esc(k.friendly_name||'Passkey')}</b><small>${new Date(k.created_at).toLocaleDateString()}</small></span><button class="btn alt" data-del-key="${esc(k.id)}" type="button">Ondoa</button></div>`).join(''):'<p class="note">Bado hakuna Passkey.</p>'}catch(err){$('#passkeyList').innerHTML='<p class="note">Washa Passkeys kwenye Supabase Dashboard kwanza.</p>'}};
  $('#addPasskey').onclick=async e=>{const b=e.currentTarget;b.disabled=true;try{await Store.registerPasskey();toast('Passkey imesajiliwa.');await load()}catch(err){toast('Imeshindikana: '+err.message)}finally{b.disabled=false}};
  $('#passkeyList').onclick=async e=>{const b=e.target.closest('[data-del-key]');if(!b)return;if(!confirm('Ondoa Passkey hii?'))return;try{await Store.deletePasskey(b.dataset.delKey);toast('Passkey imeondolewa.');await load()}catch(err){toast('Hitilafu: '+err.message)}};load();
- $('#enableSalePush').onclick=async e=>{const b=e.currentTarget;b.disabled=true;const status=$('#pushStatus');try{
+ $('#enableSalePush').onclick=async e=>{if(Store.readOnlyPreview){toast('Preview ni read-only; notifications za production hazibadilishwi.');return}const b=e.currentTarget;b.disabled=true;const status=$('#pushStatus');try{
   if(!('serviceWorker' in navigator)||!('PushManager' in window)||!('Notification' in window))throw new Error('Kifaa au browser hii haiungi mkono push notifications.');
   const permission=await Notification.requestPermission();if(permission!=='granted')throw new Error('Ruhusa ya notifications haijatolewa.');
   const reg=await navigator.serviceWorker.register('/sw.js');await navigator.serviceWorker.ready;
@@ -357,7 +364,7 @@ function draw(){document.body.classList.remove('login-view');$('#rf').style.disp
 function renderLogin(message=''){
  document.body.classList.add('login-view');
  $('#nav').style.display='none';$('#logout').style.display='none';$('#rf').style.display='none';$('#roleLabel').textContent='';
- $('#app').innerHTML=`<section id="authBox"><div class="login-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10 12 3l9 7M5 9v11h14V9M9 20v-6h6v6M3 10h18"/></svg></div><h1>Karibu Twinie</h1><p class="sub">Ingia kwenye akaunti yako kuendelea na shughuli za duka.</p>${message?'<p class="note" style="color:var(--bad)">'+esc(message)+'</p>':''}<form id="loginForm" class="f"><div><label for="email">Barua pepe</label><input id="email" type="email" autocomplete="username" placeholder="mfano@duka.com" required></div><div><label for="password">Nenosiri</label><input id="password" type="password" autocomplete="current-password" placeholder="Weka nenosiri lako" required></div><button class="btn" type="submit">Ingia</button></form><p class="login-foot">Tumia taarifa za akaunti ulizopewa na mmiliki.</p></section>`;
+ $('#app').innerHTML=`<section id="authBox">${Store.readOnlyPreview?'<div class="preview-banner">PREVIEW ONLY · READ-ONLY · Data za production hazibadilishwi</div>':''}<div class="login-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10 12 3l9 7M5 9v11h14V9M9 20v-6h6v6M3 10h18"/></svg></div><h1>Karibu Twinie</h1><p class="sub">Ingia kwenye akaunti yako kuendelea na shughuli za duka.</p>${message?'<p class="note" style="color:var(--bad)">'+esc(message)+'</p>':''}<form id="loginForm" class="f"><div><label for="email">Barua pepe</label><input id="email" type="email" autocomplete="username" placeholder="mfano@duka.com" required></div><div><label for="password">Nenosiri</label><input id="password" type="password" autocomplete="current-password" placeholder="Weka nenosiri lako" required></div><button class="btn" type="submit">Ingia</button></form><p class="login-foot">Tumia taarifa za akaunti ulizopewa na mmiliki.</p></section>`;
  $('#loginForm').onsubmit=async e=>{e.preventDefault();const b=e.submitter;b.disabled=true;b.textContent='Inaingia...';try{await Store.login($('#email').value.trim(),$('#password').value)}catch(err){renderLogin('Imeshindikana kuingia: '+err.message)}};
  const pk=document.createElement('button');pk.type='button';pk.className='btn alt';pk.style='width:100%;margin-top:12px';pk.textContent='Ingia kwa Passkey';pk.onclick=async()=>{pk.disabled=true;try{await Store.signInPasskey()}catch(err){renderLogin('Imeshindikana kuingia kwa Passkey: '+err.message)}finally{pk.disabled=false}};$('#loginForm').after(pk);
 }
@@ -382,6 +389,7 @@ $('#appLogo').addEventListener('click',async()=>{
  alert('Kama chaguo la Install halijaonekana, fungua menyu ya browser kisha chagua “Install Twinie Mtumba Store” au “Add to Home Screen”.');
 });
 
+window.__TWINIE_EXTENSIONS__?.({Views,Store,ORDER,metrics,fmt,esc,uid,day,tbl,head,toast,$});
 Store.init().catch(e=>renderLogin('Hitilafu ya kuunganisha: '+e.message));
 </script>
 </body>
