@@ -83,6 +83,9 @@ declare
   v_sale jsonb;
   v_restock jsonb;
   v_qty numeric;
+  v_price numeric;
+  v_total numeric;
+  v_cost numeric;
   v_bales numeric;
   v_type text;
   v_delta numeric;
@@ -179,9 +182,16 @@ begin
         for v_j in jsonb_array_length(v_old_sales)..jsonb_array_length(v_new_sales)-1 loop
           v_sale := v_new_sales->v_j;
           if v_sale->>'item' = v_item_id then
-            v_qty := (v_sale->>'qty')::numeric;
+            v_qty := nullif(v_sale->>'qty','')::numeric;
+            v_price := nullif(v_sale->>'price','')::numeric;
+            v_total := nullif(v_sale->>'total','')::numeric;
+            v_cost := nullif(v_sale->>'cost','')::numeric;
             v_type := v_sale->>'type';
-            if v_qty <= 0 then raise exception 'Sale quantity must be positive'; end if;
+            if v_qty is null or v_qty <= 0 then raise exception 'Sale quantity must be positive'; end if;
+            if v_price is null or v_price < 0 or v_total is null or v_total <> v_qty * v_price
+               or v_cost is null or v_cost < 0 then
+              raise exception 'Invalid sale amount';
+            end if;
             if v_type = 'belo' then
               v_delta := v_qty * v_ppb;
             elsif v_type = 'nusu' then
@@ -200,8 +210,14 @@ begin
         for v_j in jsonb_array_length(v_old_restocks)..jsonb_array_length(v_new_restocks)-1 loop
           v_restock := v_new_restocks->v_j;
           if v_restock->>'item' = v_item_id then
-            v_bales := (v_restock->>'bales')::numeric;
-            if v_bales <= 0 then raise exception 'Restock quantity must be positive'; end if;
+            v_bales := nullif(v_restock->>'bales','')::numeric;
+            v_cost := nullif(v_restock->>'cost','')::numeric;
+            v_total := nullif(v_restock->>'total','')::numeric;
+            if v_bales is null or v_bales <= 0 then raise exception 'Restock quantity must be positive'; end if;
+            if v_cost is null or v_cost <= 0 or v_total is null or v_total <> v_bales * v_cost
+               or v_restock->>'source' not in ('sales','capital') then
+              raise exception 'Invalid restock amount or source';
+            end if;
             v_expected := v_expected + v_bales * v_ppb;
           end if;
         end loop;
