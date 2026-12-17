@@ -188,13 +188,13 @@ const Seed={make(){
 const sb=window.supabase.createClient(window.TWINNIE_SUPABASE.url,window.TWINNIE_SUPABASE.publishableKey,{auth:{experimental:{passkey:true}}});
 const Store={state:null,role:null,user:null,
  async login(email,password){const {error}=await sb.auth.signInWithPassword({email,password});if(error)throw error},
- async changeOwnPassword(password){const {error}=await sb.auth.updateUser({password});if(error)throw error},
- async registerPasskey(){const {data,error}=await sb.auth.registerPasskey();if(error)throw error;return data},
+ async changeOwnPassword(password){if(this.readOnlyPreview)throw new Error('Preview mode: mabadiliko yamezimwa ili kulinda production.');const {error}=await sb.auth.updateUser({password});if(error)throw error},
+ async registerPasskey(){if(this.readOnlyPreview)throw new Error('Preview mode: usajili wa passkey umezimwa.');const {data,error}=await sb.auth.registerPasskey();if(error)throw error;return data},
  async listPasskeys(){const {data,error}=await sb.auth.passkey.list();if(error)throw error;return data||[]},
- async deletePasskey(id){const {error}=await sb.auth.passkey.delete({passkeyId:id});if(error)throw error},
+ async deletePasskey(id){if(this.readOnlyPreview)throw new Error('Preview mode: mabadiliko ya akaunti yamezimwa.');const {error}=await sb.auth.passkey.delete({passkeyId:id});if(error)throw error},
  async signInPasskey(){const {error}=await sb.auth.signInWithPasskey();if(error)throw error},
- async updateCashierPassword(email,password){const {data:{session}}=await sb.auth.getSession();const {data,error}=await sb.functions.invoke('owner-update-cashier-password',{body:{email,password},headers:{Authorization:'Bearer '+session.access_token}});if(error)throw error;if(data?.error)throw new Error(data.error);return data},
-  async notifyOwnerSale(saleId){const {data,error}=await sb.functions.invoke('notify-owner-sale',{body:{saleId}});if(error)throw error;if(data?.error)throw new Error(data.error);return data},
+ async updateCashierPassword(email,password){if(this.readOnlyPreview)throw new Error('Preview mode: mabadiliko ya akaunti yamezimwa.');const {data:{session}}=await sb.auth.getSession();const {data,error}=await sb.functions.invoke('owner-update-cashier-password',{body:{email,password},headers:{Authorization:'Bearer '+session.access_token}});if(error)throw error;if(data?.error)throw new Error(data.error);return data},
+  async notifyOwnerSale(saleId){if(this.readOnlyPreview)throw new Error('Preview mode: notifications za production hazitumwi.');const {data,error}=await sb.functions.invoke('notify-owner-sale',{body:{saleId}});if(error)throw error;if(data?.error)throw new Error(data.error);return data},
  async logout(){await sb.auth.signOut();this.user=null;this.role=null;this.state=null;renderLogin()},
  async loadRemote(){
   const {data:{user},error:ue}=await sb.auth.getUser();if(ue||!user){renderLogin();return}
@@ -209,6 +209,7 @@ const Store={state:null,role:null,user:null,
   $('#logout').style.display='inline-block';draw();
  },
  async save(){
+  if(this.readOnlyPreview)throw new Error('Preview mode ni read-only; data za production hazibadilishwi.');
   const {error}=await sb.rpc('save_erp_state',{p_payload:this.state});
   if(error){await this.loadRemote();throw error}
  },
@@ -335,7 +336,7 @@ const Views={
  const load=async()=>{try{const keys=await Store.listPasskeys();$('#passkeyList').innerHTML=keys.length?keys.map(k=>`<div class="passkey-row"><span><b>${esc(k.friendly_name||'Passkey')}</b><small>${new Date(k.created_at).toLocaleDateString()}</small></span><button class="btn alt" data-del-key="${esc(k.id)}" type="button">Ondoa</button></div>`).join(''):'<p class="note">Bado hakuna Passkey.</p>'}catch(err){$('#passkeyList').innerHTML='<p class="note">Washa Passkeys kwenye Supabase Dashboard kwanza.</p>'}};
  $('#addPasskey').onclick=async e=>{const b=e.currentTarget;b.disabled=true;try{await Store.registerPasskey();toast('Passkey imesajiliwa.');await load()}catch(err){toast('Imeshindikana: '+err.message)}finally{b.disabled=false}};
  $('#passkeyList').onclick=async e=>{const b=e.target.closest('[data-del-key]');if(!b)return;if(!confirm('Ondoa Passkey hii?'))return;try{await Store.deletePasskey(b.dataset.delKey);toast('Passkey imeondolewa.');await load()}catch(err){toast('Hitilafu: '+err.message)}};load();
- $('#enableSalePush').onclick=async e=>{const b=e.currentTarget;b.disabled=true;const status=$('#pushStatus');try{
+ $('#enableSalePush').onclick=async e=>{if(Store.readOnlyPreview){toast('Preview ni read-only; notifications za production hazibadilishwi.');return}const b=e.currentTarget;b.disabled=true;const status=$('#pushStatus');try{
   if(!('serviceWorker' in navigator)||!('PushManager' in window)||!('Notification' in window))throw new Error('Kifaa au browser hii haiungi mkono push notifications.');
   const permission=await Notification.requestPermission();if(permission!=='granted')throw new Error('Ruhusa ya notifications haijatolewa.');
   const reg=await navigator.serviceWorker.register('/sw.js');await navigator.serviceWorker.ready;
