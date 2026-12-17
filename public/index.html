@@ -139,6 +139,7 @@ async function recordSale(itemId,type,qty,price){
 async function receiveStock(f){
  const s=Store.state;let it=s.items.find(i=>i.id===f.item);
  if(f.item==='new'){
+  if(Store.role!=='owner')return'Mmiliki pekee ndiye anaweza kuongeza bidhaa mpya.';
   if(!f.name.trim())return'Weka jina la bidhaa mpya.';
   if(!(f.ppb>0))return'Weka vipande vingapi kwenye belo.';
   it={id:'i'+uid(),name:f.name.trim(),ppb:f.ppb,pcs:0,min:Math.round(f.ppb*.3),cost:0,pBale:0,pHalf:0,pJumla:0,pRetail:0};s.items.push(it)}
@@ -179,7 +180,7 @@ const Views={
    <div class="total"><span>Jumla</span><b id="st">TZS 0</b></div>
    <button class="btn" id="saleBtn">Andika mauzo</button></div></div>
   <div class="panel"><h2>Mauzo ya leo</h2>${todayTable()}</div>`},
-  bind(){let type='belo';const g=()=>Store.state.items.find(i=>i.id===$('#si').value);
+  bind(){if(!Store.state.items.length)return;let type='belo';const g=()=>Store.state.items.find(i=>i.id===$('#si').value);
    const upd=r=>{const it=g();if(r)$('#sp').value=it[PKEY[type]];
     document.querySelectorAll('#seg button').forEach(b=>b.classList.toggle('on',b.dataset.t===type));
     $('#ql').textContent='Idadi ('+unitOf(type)+')';
@@ -193,7 +194,7 @@ const Views={
   const pf=(id,l)=>`<div><label for="${id}">${l}</label><input id="${id}" type="number" min="0" inputmode="numeric"></div>`;
   return head('Pokea belo','Andika belo mpya na bei zake.')+`
   <div class="panel pad"><div class="f">
-   <div><label for="ri">Bidhaa</label><select id="ri">${s.items.map(i=>`<option value="${i.id}">${esc(i.name)}</option>`).join('')}<option value="new">Aina mpya ya bidhaa</option></select></div>
+   <div><label for="ri">Bidhaa</label><select id="ri">${s.items.map(i=>`<option value="${i.id}">${esc(i.name)}</option>`).join('')}${Store.role==='owner'?'<option value="new">Aina mpya ya bidhaa</option>':''}</select></div>
    <div id="newBox" class="hide row2"><div><label for="rn">Jina la bidhaa</label><input id="rn"></div><div><label for="rp">Vipande kwenye belo</label><input id="rp" type="number" min="1" inputmode="numeric"></div></div>
    <div class="row2">${pf('rb','Belo ngapi')}${pf('rc','Gharama ya belo moja (TZS)')}</div>
    <div class="row2">${pf('p1','Bei ya belo nzima')}${pf('p2','Bei ya nusu belo')}${pf('p3','Jumla kwa kipande')}${pf('p4','Rejareja kwa kipande')}</div>
@@ -223,7 +224,7 @@ const Views={
 const ORDER=['home','sell','receive','stock','pricing'];
 const allowed=()=>ORDER.filter(k=>Views[k].roles.includes(Store.role));
 function go(to){if(to&&location.hash!=='#'+to){location.hash=to;return}draw()}
-function draw(){const ok=allowed();let k=location.hash.slice(1);if(!ok.includes(k)){k=Store.role==='owner'?'home':'sell';history.replaceState(null,'','#'+k)}
+function draw(){$('#nav').style.display='flex';const ok=allowed();let k=location.hash.slice(1);if(!ok.includes(k)){k=Store.role==='owner'?'home':'sell';history.replaceState(null,'','#'+k)}
  const nv=$('#nav'),sl=nv.scrollLeft;nv.innerHTML=ok.map(x=>`<a href="#${x}" class="${x===k?'on':''}">${Views[x].t}</a>`).join('');nv.scrollLeft=sl;
  const on=nv.querySelector('.on');if(on&&(on.offsetLeft<nv.scrollLeft||on.offsetLeft+on.offsetWidth>nv.scrollLeft+nv.clientWidth))nv.scrollLeft=Math.max(0,on.offsetLeft-16);
  $('#app').innerHTML=Views[k].render();if(Views[k].bind)Views[k].bind();window.scrollTo(0,0)}
