@@ -201,7 +201,7 @@ const Views={
    <div><label for="rs">Imelipwa kwa</label><select id="rs"><option value="sales">Pesa ya mauzo</option><option value="capital">Mtaji wa mmiliki</option></select></div>
    <div class="total"><span>Gharama jumla</span><b id="rt">TZS 0</b></div>
    <button class="btn" id="recBtn">Ongeza kwenye mzigo</button></div></div>`},
-  bind(){const g=()=>Store.state.items.find(i=>i.id===$('#ri').value);
+  bind(){if(!Store.state.items.length&&Store.role!=='owner')return;const g=()=>Store.state.items.find(i=>i.id===$('#ri').value);
    const tot=()=>$('#rt').textContent=fmt((+$('#rb').value||0)*(+$('#rc').value||0));
    const fill=()=>{const n=$('#ri').value==='new';$('#newBox').classList.toggle('hide',!n);const it=g();
     ['rc','p1','p2','p3','p4'].forEach((id,k)=>$('#'+id).value=n?'':it[['cost','pBale','pHalf','pJumla','pRetail'][k]]);$('#rb').value=1;tot()};
