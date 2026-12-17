@@ -3,10 +3,6 @@
 window.__TWINIE_EXTENSIONS__ = function(ctx){
  const Views=ctx.Views,Store=ctx.Store,ORDER=ctx.ORDER,metrics=ctx.metrics,fmt=ctx.fmt,esc=ctx.esc,uid=ctx.uid,day=ctx.day,tbl=ctx.tbl,head=ctx.head,toast=ctx.toast,$=ctx.$;
  if(window.__twinieLuxuryLoaded)return;window.__twinieLuxuryLoaded=true;
- if(!Store.state)return;
- Store.state.customers=Array.isArray(Store.state.customers)?Store.state.customers:[];
- Store.state.expenses=Array.isArray(Store.state.expenses)?Store.state.expenses:[];
- Store.state.activity=Array.isArray(Store.state.activity)?Store.state.activity:[];
  /* Associate optional customer selected on the sale form with the saved sale. */
  const saleRender=Views.sell.render.bind(Views.sell);
  Views.sell.render=function(){
