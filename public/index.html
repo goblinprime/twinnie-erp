@@ -377,7 +377,8 @@ $('#appLogo').addEventListener('click',async()=>{
  if(logoTapCount<3)return;logoTapCount=0;clearTimeout(logoTapTimer);
  if(deferredInstallPrompt){deferredInstallPrompt.prompt();const choice=await deferredInstallPrompt.userChoice;deferredInstallPrompt=null;if(choice.outcome==='accepted')toast('Twinie inaanza kusakinishwa.');return}
  if(window.matchMedia('(display-mode: standalone)').matches||navigator.standalone){toast('Twinie tayari imesakinishwa.');return}
- if(/iphone|ipad|ipod/i.test(navigator.userAgent)){alert('Kusakinisha Twinie: bonyeza Share kwenye Safari, kisha chagua “Add to Home Screen” na bonyeza Add.');return}
+ if(/iphone|ipad|ipod/i.test(navigator.userAgent)){alert('Kusakinisha Twinie: bonyeza Share kwenye Safari, kisha chagua “Add to Home Screen” na bonyeza Add. Ili arifa za mauzo zifanye kazi, tumia iOS 16.4 au mpya na fungua app kutoka Home Screen.');return}
+ if(/firefox/i.test(navigator.userAgent)&&!/android/i.test(navigator.userAgent)){alert('Firefox ya desktop haitoi usakinishaji wa PWA. Fungua Twinie kwa Chrome au Microsoft Edge, kisha bonyeza logo mara 3 tena.');return}
  alert('Kama chaguo la Install halijaonekana, fungua menyu ya browser kisha chagua “Install Twinie Mtumba Store” au “Add to Home Screen”.');
 });
 
