@@ -226,6 +226,7 @@ function metrics(){const s=Store.state;
  return{inflow,profit:inflow-cogs,netProfit:inflow-cogs-expenses,expenses,out,rec,fromCap:out-rec,cash:s.opening+inflow-out-expenses,surplus:inflow-rec,recPct:inflow?rec/inflow:0}}
 const status=i=>i.pcs<=0?['Imeisha','bad']:i.pcs<=i.min?['Inaisha','warn']:['Sawa','ok'];
 async function recordSale(itemId,type,qty,price){
+ if(Store.readOnlyPreview)return 'Preview mode ni read-only; mauzo ya majaribio hayahifadhiwi.';
  const it=Store.state.items.find(i=>i.id===itemId),p=piecesOf(it,type,qty);
  if(!(qty>0)||!(price>=0))return'Weka idadi na bei sahihi.';
  if(p>it.pcs)return`Mzigo hautoshi. Vipande vilivyobaki ni ${num(it.pcs)}.`;
@@ -238,6 +239,7 @@ async function recordSale(itemId,type,qty,price){
  if(Store.role==='cashier'){try{await Store.notifyOwnerSale(sale.id)}catch(e){Store.lastSaleNotificationError=e.message}}
  return null}
 async function receiveStock(f){
+ if(Store.readOnlyPreview)return 'Preview mode ni read-only; stock ya majaribio haihifadhiwi.';
  const s=Store.state;let it=s.items.find(i=>i.id===f.item);
  if(f.item==='new'){
   if(Store.role!=='owner')return'Mmiliki pekee ndiye anaweza kuongeza bidhaa mpya.';
@@ -320,7 +322,7 @@ const Views={
  pricing:{t:'Bei',roles:['owner'],render(){
   const rows=Store.state.items.map(i=>`<tr><td>${esc(i.name)}</td>`+['pBale','pHalf','pJumla','pRetail'].map(k=>`<td><input type="number" min="0" data-id="${i.id}" data-k="${k}" value="${i[k]}" style="min-width:100px;text-align:right"></td>`).join('')+`</tr>`).join('');
   return head('Bei','Bei za belo na nusu belo ni kwa belo. Jumla na rejareja ni kwa kipande.')+`<div class="panel">${tbl(['Bidhaa','Belo nzima','Nusu belo','Jumla','Rejareja'],rows)}</div><button class="btn" id="savePrices">Hifadhi bei</button>`},
-  bind(){$('#savePrices').onclick=async()=>{document.querySelectorAll('[data-id]').forEach(e=>{Store.state.items.find(i=>i.id===e.dataset.id)[e.dataset.k]=+e.value||0});try{await Store.save();toast('Bei zimehifadhiwa.')}catch(e){toast('Hitilafu: '+e.message)}}}},
+  bind(){$('#savePrices').onclick=async()=>{if(Store.readOnlyPreview)return toast('Preview mode ni read-only.');document.querySelectorAll('[data-id]').forEach(e=>{Store.state.items.find(i=>i.id===e.dataset.id)[e.dataset.k]=+e.value||0});try{await Store.save();toast('Bei zimehifadhiwa.')}catch(e){toast('Hitilafu: '+e.message)}}}},
  settings:{t:'Settings',roles:['owner'],render(){return head('Mipangilio','Usalama, akaunti na muonekano wa duka.')+`
  <div class="settings-grid">
  <section class="panel pad"><h2>Muonekano wa duka</h2><p class="note">Chagua theme unayoipenda.</p><div class="settings-actions"><button class="btn alt" id="themeGold" type="button">Luxury Light</button><button class="btn alt" id="themeGreen" type="button">Luxury Dark</button></div></section>
