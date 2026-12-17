@@ -278,7 +278,7 @@ const Views={
 
  pricing:{t:'Bei',roles:['owner'],render(){
   const rows=Store.state.items.map(i=>`<tr><td>${esc(i.name)}</td>`+['pBale','pHalf','pJumla','pRetail'].map(k=>`<td><input type="number" min="0" data-id="${i.id}" data-k="${k}" value="${i[k]}" style="min-width:100px;text-align:right"></td>`).join('')+`</tr>`).join('');
-  return head('Bei','Bei za belo na nusu belo ni kwa belo. Jumla na rejareja ni kwa kipande.')+`<div class="panel">${tbl(['Bidhaa','Belo nzima','Nusu belo','Jumla','Rejareja'],rows)}</div><button class="btn" id="savePrices">Hifadhi bei</button><p class="note">Data inaanza tupu. Rekodi mpya zitahifadhiwa kwenye Supabase.</p>`},
+  return head('Bei','Bei za belo na nusu belo ni kwa belo. Jumla na rejareja ni kwa kipande.')+`<div class="panel">${tbl(['Bidhaa','Belo nzima','Nusu belo','Jumla','Rejareja'],rows)}</div><button class="btn" id="savePrices">Hifadhi bei</button>`},
   bind(){$('#savePrices').onclick=async()=>{document.querySelectorAll('[data-id]').forEach(e=>{Store.state.items.find(i=>i.id===e.dataset.id)[e.dataset.k]=+e.value||0});try{await Store.save();toast('Bei zimehifadhiwa.')}catch(e){toast('Hitilafu: '+e.message)}}}}
 };
 
