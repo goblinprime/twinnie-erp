@@ -54,6 +54,15 @@ create trigger on_auth_user_created
   after insert on auth.users
   for each row execute procedure public.handle_new_user();
 
+-- Server-side per-user write throttling for the ERP save RPC.
+create table if not exists public.erp_write_limits (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  window_started_at timestamptz not null default now(),
+  request_count integer not null default 0 check (request_count >= 0)
+);
+alter table public.erp_write_limits enable row level security;
+revoke all on public.erp_write_limits from public, anon, authenticated;
+
 -- Owner can manage the catalogue and replace the state.
 -- Cashier can only append valid sales/restocks and the resulting stock balance is
 -- recomputed server-side from those transactions. Cashier cannot change prices,
@@ -89,6 +98,7 @@ declare
   v_bales numeric;
   v_type text;
   v_delta numeric;
+  v_write_count integer;
 begin
   select role into v_role
   from public.profiles
@@ -96,6 +106,22 @@ begin
 
   if v_role is null then
     raise exception 'Profile not found';
+  end if;
+
+  -- Limit authenticated ERP writes to 30 per user per rolling minute.
+  insert into public.erp_write_limits(user_id, window_started_at, request_count)
+  values (auth.uid(), now(), 1)
+  on conflict (user_id) do update
+    set window_started_at = case
+          when public.erp_write_limits.window_started_at <= now() - interval '1 minute'
+          then now() else public.erp_write_limits.window_started_at end,
+        request_count = case
+          when public.erp_write_limits.window_started_at <= now() - interval '1 minute'
+          then 1 else public.erp_write_limits.request_count + 1 end
+  returning request_count into v_write_count;
+
+  if v_write_count > 30 then
+    raise exception 'Too many updates. Please wait a minute and try again.';
   end if;
 
   if jsonb_typeof(p_payload) is distinct from 'object'
