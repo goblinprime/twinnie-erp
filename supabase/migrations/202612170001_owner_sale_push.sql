@@ -8,6 +8,15 @@ create table if not exists public.owner_push_subscriptions (
   created_at timestamptz not null default now()
 );
 alter table public.owner_push_subscriptions enable row level security;
+
+-- Idempotency ledger prevents repeated notifications for the same sale.
+create table if not exists public.owner_sale_push_events (
+  sale_id text primary key,
+  created_at timestamptz not null default now()
+);
+alter table public.owner_sale_push_events enable row level security;
+revoke all on public.owner_sale_push_events from public, anon, authenticated;
+
 revoke all on public.owner_push_subscriptions from anon, public;
 grant select, insert, update, delete on public.owner_push_subscriptions to authenticated;
 
