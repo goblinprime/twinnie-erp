@@ -9,7 +9,7 @@ create table if not exists public.owner_push_subscriptions (
 );
 alter table public.owner_push_subscriptions enable row level security;
 revoke all on public.owner_push_subscriptions from anon, public;
-grant select, insert, delete on public.owner_push_subscriptions to authenticated;
+grant select, insert, update, delete on public.owner_push_subscriptions to authenticated;
 
 drop policy if exists "Owner manages own push subscriptions" on public.owner_push_subscriptions;
 create policy "Owner manages own push subscriptions"
@@ -160,6 +160,23 @@ begin
     end loop;
   end if;
 
-  update public.erp_state set payload = p_payload, updated_at = now(), updated_by = auth.uid() where id = 1;
+  -- Reject newly appended transactions that reference unknown products.
+  for v_i in jsonb_array_length(v_old_sales)..jsonb_array_length(v_new_sales)-1 loop
+    if not exists (select 1 from jsonb_array_elements(v_old_items) x where x->>'id' = v_new_sales->v_i->>'item') then
+      raise exception 'Sale references an unknown product';
+    end if;
+  end loop;
+  for v_i in jsonb_array_length(v_old_restocks)..jsonb_array_length(v_new_restocks)-1 loop
+    if not exists (select 1 from jsonb_array_elements(v_old_items) x where x->>'id' = v_new_restocks->v_i->>'item') then
+      raise exception 'Restock references an unknown product';
+    end if;
+  end loop;
+
+  insert into public.erp_state(id, payload, updated_at, updated_by)
+  values (1, p_payload, now(), auth.uid())
+  on conflict (id) do update set payload = excluded.payload, updated_at = now(), updated_by = auth.uid();
 end;
-$$;
+$;
+
+revoke all on function public.save_erp_state(jsonb) from public;
+grant execute on function public.save_erp_state(jsonb) to authenticated;
