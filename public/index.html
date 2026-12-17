@@ -34,20 +34,26 @@ header{position:fixed;top:0;left:0;right:0;z-index:30;height:calc(var(--hh) + va
 .ib{width:38px;height:38px;display:grid;place-items:center;border-radius:10px;border:1px solid color-mix(in srgb,var(--hdt) 22%,transparent);background:transparent;color:var(--hdt);cursor:pointer;padding:0;font:inherit}
 .ib:hover{background:color-mix(in srgb,var(--hdt) 12%,transparent)}.ib.txt{width:auto;padding:0 12px;font-size:14px;font-weight:600}
 #rf.spin svg{animation:sp .6s linear}@keyframes sp{to{transform:rotate(360deg)}}
-nav{position:fixed;z-index:25;background:var(--sf);border:0 solid var(--line)}
-nav a{display:flex;align-items:center;gap:12px;color:var(--mut);text-decoration:none;font-weight:600;border-radius:12px;transition:background .2s,color .2s}
-nav a svg{width:21px;height:21px;flex:none}nav a:hover{background:var(--sf2);color:var(--ink)}
+nav{position:fixed;z-index:25;background:var(--sf);border:0 solid var(--line);display:flex}
+nav a{display:flex;align-items:center;gap:12px;color:var(--mut);text-decoration:none;font-weight:600;border-radius:12px;transition:background .2s,color .2s;min-width:0}
+nav a svg{width:21px;height:21px;flex:none}nav a .nav-label{min-width:0}
+nav a:hover{background:var(--sf2);color:var(--ink)}
 nav a.on{background:color-mix(in srgb,var(--acc) 15%,var(--sf));color:var(--acc)}
 @media(min-width:900px){
- nav{top:calc(var(--hh) + var(--sat));left:0;bottom:0;width:var(--sw);padding:18px 12px;border-right-width:1px}
- nav a{padding:12px 14px;margin-bottom:4px;font-size:15px}nav a.on{box-shadow:inset 3px 0 0 var(--acc)}
+ nav{top:calc(var(--hh) + var(--sat));left:0;bottom:0;width:var(--sw);padding:22px 14px;border-right-width:1px;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:7px}
+ nav a{padding:13px 14px;font-size:15px;min-height:48px}
+ nav a.on{box-shadow:inset 3px 0 0 var(--acc)}
  main{margin-left:var(--sw);padding:calc(var(--hh) + var(--sat) + 26px) max(24px,calc((100% - 1060px)/2)) 60px}
  #toast{bottom:24px}}
 @media(max-width:899px){
- nav{left:0;right:0;bottom:0;display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:2px;padding:6px 6px calc(6px + var(--sab));border-top-width:1px}
- nav a{flex-direction:column;gap:3px;padding:8px 2px;font-size:11.5px;justify-content:center;text-align:center}
- main{padding:calc(var(--hh) + var(--sat) + 18px) 16px calc(96px + var(--sab))}
- #mode{display:none}#toast{bottom:calc(88px + var(--sab))}}
+ nav{left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));grid-auto-flow:row;gap:4px;padding:8px 8px calc(8px + var(--sab));border-top-width:1px;box-shadow:0 -8px 26px rgba(0,0,0,.16);background:color-mix(in srgb,var(--sf) 94%,transparent);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}
+ nav a{flex-direction:column;gap:4px;padding:7px 2px 6px;font-size:11px;line-height:1.15;justify-content:center;text-align:center;min-height:58px}
+ nav a svg{width:20px;height:20px}
+ nav a .nav-label{display:block;max-width:100%;white-space:normal;overflow-wrap:anywhere}
+ nav a.on{background:color-mix(in srgb,var(--acc) 16%,var(--sf));box-shadow:inset 0 2px 0 var(--acc)}
+ main{padding:calc(var(--hh) + var(--sat) + 18px) 16px calc(108px + var(--sab))}
+ #mode{display:none}#toast{bottom:calc(98px + var(--sab))}}
+@media(max-width:380px){nav{gap:1px;padding-left:4px;padding-right:4px}nav a{font-size:10px;min-height:55px}nav a svg{width:18px;height:18px}}
 h1{font-size:25px;font-weight:700;letter-spacing:-.02em;margin:0 0 2px}.sub{color:var(--mut);margin:0 0 18px}
 h2{font-size:15px;font-weight:700;margin:0;padding:15px 18px 10px}
 .panel{background:var(--sf);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--sh);margin-bottom:16px;overflow:hidden;transition:background-color .25s,border-color .25s}
@@ -280,8 +286,8 @@ const Views={
 const ORDER=['home','sell','receive','stock','pricing'];
 const allowed=()=>ORDER.filter(k=>Views[k].roles.includes(Store.role));
 function go(to){if(to&&location.hash!=='#'+to){location.hash=to;return}draw()}
-function draw(){$('#nav').style.display='flex';const ok=allowed();let k=location.hash.slice(1);if(!ok.includes(k)){k=Store.role==='owner'?'home':'sell';history.replaceState(null,'','#'+k)}
- const nv=$('#nav'),sl=nv.scrollLeft;nv.innerHTML=ok.map(x=>`<a href="#${x}" class="${x===k?'on':''}">${Views[x].t}</a>`).join('');nv.scrollLeft=sl;
+function draw(){$('#nav').style.display='';const ok=allowed();let k=location.hash.slice(1);if(!ok.includes(k)){k=Store.role==='owner'?'home':'sell';history.replaceState(null,'','#'+k)}
+ const nv=$('#nav'),sl=nv.scrollLeft;const navIcons={home:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></svg>',sell:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="20" r="1"/><circle cx="19" cy="20" r="1"/><path d="M2 3h2l2.4 12.2a2 2 0 0 0 2 1.6h9.8a2 2 0 0 0 2-1.6L22 8H5"/></svg>',receive:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8 12 3 3 8v9l9 5 9-5z"/><path d="m3 8 9 5 9-5M12 13v9"/></svg>',stock:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5zM3 8v9l9 5 9-5V8M12 13v9"/></svg>',pricing:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1"/></svg>'};nv.innerHTML=ok.map(x=>`<a href="#${x}" class="${x===k?'on':''}" aria-current="${x===k?'page':'false'}">${navIcons[x]||''}<span class="nav-label">${Views[x].t}</span></a>`).join('');nv.scrollLeft=sl;
  const on=nv.querySelector('.on');if(on&&(on.offsetLeft<nv.scrollLeft||on.offsetLeft+on.offsetWidth>nv.scrollLeft+nv.clientWidth))nv.scrollLeft=Math.max(0,on.offsetLeft-16);
  $('#app').innerHTML=Views[k].render();if(Views[k].bind)Views[k].bind();window.scrollTo(0,0)}
 function renderLogin(message=''){
