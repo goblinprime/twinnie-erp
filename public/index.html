@@ -46,7 +46,7 @@ input:focus,select:focus,button:focus-visible,nav a:focus-visible{outline:2px so
 .btn.alt{background:transparent;color:var(--ink);border-color:var(--line);font-weight:500;width:auto;padding:10px 14px}
 .total{display:flex;justify-content:space-between;align-items:baseline;padding:14px;background:var(--soft);border:1px solid var(--line)}.total b{font-size:24px;font-variant-numeric:tabular-nums}
 .split{display:flex;height:30px;border:1px solid var(--line);margin:10px 0}.split div{display:flex;align-items:center;padding-left:8px;font-size:13px;font-weight:600;overflow:hidden;white-space:nowrap}
-#toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--hd);color:var(--gold);padding:12px 18px;border:1px solid var(--gold);display:none;z-index:20;max-width:90vw}
+#authBox{max-width:420px;margin:48px auto;background:var(--sf);border:1px solid var(--line);padding:22px}#authBox h1{margin-bottom:8px}#authBox .btn{margin-top:8px}#toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--hd);color:var(--gold);padding:12px 18px;border:1px solid var(--gold);display:none;z-index:20;max-width:90vw}
 .hide{display:none}.note{font-size:14px;color:var(--mut)}
 @media(max-width:700px){.kpis{grid-template-columns:1fr 1fr}.kpi{border-bottom:1px solid var(--line)}.row2{grid-template-columns:1fr}.seg button{font-size:13px}}
 @media(max-width:420px){.brand b{font-size:15px}}
@@ -63,13 +63,15 @@ input:focus,select:focus,button:focus-visible,nav a:focus-visible{outline:2px so
    </svg>
    <b>Twinie Mtumba Store</b>
   </div>
-  <div class="role"><select id="role" aria-label="Nafasi"><option value="owner">Owner</option><option value="cashier">Cashier</option></select></div>
+  <div class="role"><span id="roleLabel" style="color:#fff;font-size:13px;margin-right:8px"></span><button id="logout" type="button" class="btn alt" style="color:#fff;border-color:#555;padding:7px 10px">Toka</button></div>
  </div>
  <nav id="nav" aria-label="Menyu kuu"></nav>
 </header>
 <main id="app"></main>
 <div id="toast" role="status"></div>
 
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="/supabase-config.js"></script>
 <script>
 /* ===== 1. Vifaa ===== */
 const $=s=>document.querySelector(s);
@@ -96,36 +98,55 @@ const Seed={make(){
  const restocks=[[6,2,1,'sales'],[5,1,1,'sales'],[4,3,1,'sales'],[3,0,2,'sales'],[2,4,1,'capital'],[1,5,1,'sales']]
   .map(([d,i,b,s])=>({id:uid(),date:day(d),item:items[i].id,name:items[i].name,bales:b,cost:items[i].cost,total:b*items[i].cost,source:s}));
  return{opening:1500000,items,sales,restocks}}};
-const Store={key:'twinie-erp-v1',state:null,role:'owner',
- load(){try{const r=localStorage.getItem(this.key);if(r)this.state=JSON.parse(r)}catch(e){}
-  if(!this.state)this.state=Seed.make();
-  try{this.role=localStorage.getItem(this.key+'-role')||'owner'}catch(e){}},
- save(){try{localStorage.setItem(this.key,JSON.stringify(this.state))}catch(e){}},
- setRole(r){this.role=r;try{localStorage.setItem(this.key+'-role',r)}catch(e){}},
- reset(){this.state=Seed.make();this.save()}};
+const sb=window.supabase.createClient(window.TWINNIE_SUPABASE.url,window.TWINNIE_SUPABASE.publishableKey);
+const Store={state:null,role:null,user:null,
+ async login(email,password){const {error}=await sb.auth.signInWithPassword({email,password});if(error)throw error},
+ async logout(){await sb.auth.signOut();this.user=null;this.role=null;this.state=null;renderLogin()},
+ async loadRemote(){
+  const {data:{user},error:ue}=await sb.auth.getUser();if(ue||!user){renderLogin();return}
+  this.user=user;
+  const {data:profile,error:pe}=await sb.from('profiles').select('role,display_name').eq('id',user.id).single();
+  if(pe)throw pe;this.role=profile.role;
+  const {data:row,error:se}=await sb.from('erp_state').select('payload').eq('id',1).maybeSingle();
+  if(se)throw se;
+  this.state=row?.payload||{opening:0,items:[],sales:[],restocks:[]};
+  $('#roleLabel').textContent=this.role==='owner'?'Owner':'Cashier';
+  $('#logout').style.display='inline-block';draw();
+ },
+ async save(){
+  const {error}=await sb.rpc('save_erp_state',{p_payload:this.state});
+  if(error){await this.loadRemote();throw error}
+ },
+ async init(){
+  const {data:{session}}=await sb.auth.getSession();
+  if(session){try{await this.loadRemote()}catch(e){renderLogin('Imeshindikana kupakia data: '+e.message)}}
+  else renderLogin();
+  sb.auth.onAuthStateChange((event,session)=>{if(event==='SIGNED_IN'&&session){setTimeout(()=>this.loadRemote().catch(e=>renderLogin(e.message)),0)}});
+ }};
 
 /* ===== 3. Hesabu na vitendo ===== */
 function metrics(){const s=Store.state;
  const inflow=sum(s.sales,x=>x.total),cogs=sum(s.sales,x=>x.cost),out=sum(s.restocks,x=>x.total),rec=sum(s.restocks.filter(r=>r.source==='sales'),x=>x.total);
  return{inflow,profit:inflow-cogs,out,rec,fromCap:out-rec,cash:s.opening+inflow-out,surplus:inflow-rec,recPct:inflow?rec/inflow:0}}
 const status=i=>i.pcs<=0?['Imeisha','bad']:i.pcs<=i.min?['Inaisha','warn']:['Sawa','ok'];
-function recordSale(itemId,type,qty,price){
+async function recordSale(itemId,type,qty,price){
  const it=Store.state.items.find(i=>i.id===itemId),p=piecesOf(it,type,qty);
  if(!(qty>0)||!(price>=0))return'Weka idadi na bei sahihi.';
  if(p>it.pcs)return`Mzigo hautoshi. Vipande vilivyobaki ni ${num(it.pcs)}.`;
  it.pcs-=p;
  Store.state.sales.push({id:uid(),date:day(0),item:it.id,name:it.name,type,qty,price,total:qty*price,cost:p*it.cost/it.ppb});
- Store.save();return null}
-function receiveStock(f){
+ try{await Store.save()}catch(e){return "Imeshindikana kuhifadhi: "+e.message}return null}
+async function receiveStock(f){
  const s=Store.state;let it=s.items.find(i=>i.id===f.item);
  if(f.item==='new'){
+  if(Store.role!=='owner')return'Mmiliki pekee ndiye anaweza kuongeza bidhaa mpya.';
   if(!f.name.trim())return'Weka jina la bidhaa mpya.';
   if(!(f.ppb>0))return'Weka vipande vingapi kwenye belo.';
   it={id:'i'+uid(),name:f.name.trim(),ppb:f.ppb,pcs:0,min:Math.round(f.ppb*.3),cost:0,pBale:0,pHalf:0,pJumla:0,pRetail:0};s.items.push(it)}
  if(!(f.bales>0)||!(f.cost>0))return'Weka idadi ya belo na gharama ya belo moja.';
  it.pcs+=f.bales*it.ppb;it.cost=f.cost;Object.assign(it,f.prices);
  s.restocks.push({id:uid(),date:day(0),item:it.id,name:it.name,bales:f.bales,cost:f.cost,total:f.bales*f.cost,source:f.source});
- Store.save();return null}
+ try{await Store.save()}catch(e){return "Imeshindikana kuhifadhi: "+e.message}return null}
 
 /* ===== 4. Kurasa ===== */
 const tbl=(h,rows,cls=[])=>`<div class="tw"><table><thead><tr>${h.map((x,i)=>`<th class="${cls[i]||''}">${x}</th>`).join('')}</tr></thead><tbody>${rows||`<tr><td colspan="${h.length}" class="note">Hakuna bado.</td></tr>`}</tbody></table></div>`;
@@ -136,7 +157,7 @@ function todayTable(){const d=Store.state.sales.filter(x=>x.date===day(0));
 
 const Views={
  home:{t:'Nyumbani',roles:['owner'],render(){const m=metrics(),s=Store.state,low=s.items.filter(i=>i.pcs<=i.min);
-  return head('Nyumbani','Hali ya duka kwa muhtasari.')+`
+  return head('Nyumbani','Hali ya duka kwa muhtasari.')+(s.items.length===0?'<div class="panel pad"><b>Karibu!</b><p class="note">Mfumo umeanza bila data. Ongeza bidhaa na pokea mzigo ili kuanza kurekodi.</p></div>':'')+`
   <div class="kpis">
    <div class="kpi"><span>Mauzo yote</span><b>${fmt(m.inflow)}</b></div>
    <div class="kpi"><span>Pesa ya kununua mzigo</span><b>${fmt(m.out)}</b></div>
@@ -159,7 +180,7 @@ const Views={
    <div class="total"><span>Jumla</span><b id="st">TZS 0</b></div>
    <button class="btn" id="saleBtn">Andika mauzo</button></div></div>
   <div class="panel"><h2>Mauzo ya leo</h2>${todayTable()}</div>`},
-  bind(){let type='belo';const g=()=>Store.state.items.find(i=>i.id===$('#si').value);
+  bind(){if(!Store.state.items.length)return;let type='belo';const g=()=>Store.state.items.find(i=>i.id===$('#si').value);
    const upd=r=>{const it=g();if(r)$('#sp').value=it[PKEY[type]];
     document.querySelectorAll('#seg button').forEach(b=>b.classList.toggle('on',b.dataset.t===type));
     $('#ql').textContent='Idadi ('+unitOf(type)+')';
@@ -167,28 +188,27 @@ const Views={
     $('#avail').textContent='Vilivyobaki: vipande '+num(it.pcs)+' (belo '+(it.pcs/it.ppb).toFixed(1)+')'};
    $('#si').onchange=()=>upd(1);$('#seg').onclick=e=>{const b=e.target.closest('button');if(b){type=b.dataset.t;upd(1)}};
    $('#sq').oninput=()=>upd();$('#sp').oninput=()=>upd();
-   $('#saleBtn').onclick=()=>{const e=recordSale($('#si').value,type,+$('#sq').value,+$('#sp').value);if(e)return toast(e);toast('Mauzo yameandikwa.');go()};upd(1)}},
+   $('#saleBtn').onclick=()=>{recordSale($('#si').value,type,+$('#sq').value,+$('#sp').value).then(e=>{if(e)return toast(e);toast('Mauzo yamehifadhiwa.');go()})};upd(1)}},
 
  receive:{t:'Pokea mzigo',roles:['owner','cashier'],render(){const s=Store.state;
   const pf=(id,l)=>`<div><label for="${id}">${l}</label><input id="${id}" type="number" min="0" inputmode="numeric"></div>`;
   return head('Pokea belo','Andika belo mpya na bei zake.')+`
   <div class="panel pad"><div class="f">
-   <div><label for="ri">Bidhaa</label><select id="ri">${s.items.map(i=>`<option value="${i.id}">${esc(i.name)}</option>`).join('')}<option value="new">Aina mpya ya bidhaa</option></select></div>
+   <div><label for="ri">Bidhaa</label><select id="ri">${s.items.map(i=>`<option value="${i.id}">${esc(i.name)}</option>`).join('')}${Store.role==='owner'?'<option value="new">Aina mpya ya bidhaa</option>':''}</select></div>
    <div id="newBox" class="hide row2"><div><label for="rn">Jina la bidhaa</label><input id="rn"></div><div><label for="rp">Vipande kwenye belo</label><input id="rp" type="number" min="1" inputmode="numeric"></div></div>
    <div class="row2">${pf('rb','Belo ngapi')}${pf('rc','Gharama ya belo moja (TZS)')}</div>
    <div class="row2">${pf('p1','Bei ya belo nzima')}${pf('p2','Bei ya nusu belo')}${pf('p3','Jumla kwa kipande')}${pf('p4','Rejareja kwa kipande')}</div>
    <div><label for="rs">Imelipwa kwa</label><select id="rs"><option value="sales">Pesa ya mauzo</option><option value="capital">Mtaji wa mmiliki</option></select></div>
    <div class="total"><span>Gharama jumla</span><b id="rt">TZS 0</b></div>
    <button class="btn" id="recBtn">Ongeza kwenye mzigo</button></div></div>`},
-  bind(){const g=()=>Store.state.items.find(i=>i.id===$('#ri').value);
+  bind(){if(!Store.state.items.length&&Store.role!=='owner')return;const g=()=>Store.state.items.find(i=>i.id===$('#ri').value);
    const tot=()=>$('#rt').textContent=fmt((+$('#rb').value||0)*(+$('#rc').value||0));
    const fill=()=>{const n=$('#ri').value==='new';$('#newBox').classList.toggle('hide',!n);const it=g();
     ['rc','p1','p2','p3','p4'].forEach((id,k)=>$('#'+id).value=n?'':it[['cost','pBale','pHalf','pJumla','pRetail'][k]]);$('#rb').value=1;tot()};
    $('#ri').onchange=fill;['rb','rc'].forEach(i=>$('#'+i).oninput=tot);fill();
    $('#recBtn').onclick=()=>{const n=$('#ri').value==='new',it=g();
-    const e=receiveStock({item:$('#ri').value,name:$('#rn').value,ppb:n?+$('#rp').value:it.ppb,bales:+$('#rb').value,cost:+$('#rc').value,source:$('#rs')?$('#rs').value:'sales',
-     prices:{pBale:+$('#p1').value||0,pHalf:+$('#p2').value||0,pJumla:+$('#p3').value||0,pRetail:+$('#p4').value||0}});
-    if(e)return toast(e);toast('Mzigo umeongezwa.');go('stock')}}},
+    receiveStock({item:$('#ri').value,name:$('#rn').value,ppb:n?+$('#rp').value:it.ppb,bales:+$('#rb').value,cost:+$('#rc').value,source:$('#rs')?$('#rs').value:'sales',
+     prices:{pBale:+$('#p1').value||0,pHalf:+$('#p2').value||0,pJumla:+$('#p3').value||0,pRetail:+$('#p4').value||0}}).then(e=>{if(e)return toast(e);toast('Mzigo umehifadhiwa.');go('stock')})}}},
 
  stock:{t:'Mzigo',roles:['owner','cashier'],render(){
   const rows=Store.state.items.map(i=>{const[t,c]=status(i);return`<tr><td>${esc(i.name)}</td><td class="n">${num(i.pcs)}</td><td class="n">${(i.pcs/i.ppb).toFixed(1)}</td><td><span class="tag ${c}">${t}</span></td></tr>`}).join('');
@@ -196,23 +216,27 @@ const Views={
 
  pricing:{t:'Bei',roles:['owner'],render(){
   const rows=Store.state.items.map(i=>`<tr><td>${esc(i.name)}</td>`+['pBale','pHalf','pJumla','pRetail'].map(k=>`<td><input type="number" min="0" data-id="${i.id}" data-k="${k}" value="${i[k]}" style="min-width:100px;text-align:right"></td>`).join('')+`</tr>`).join('');
-  return head('Bei','Bei za belo na nusu belo ni kwa belo. Jumla na rejareja ni kwa kipande.')+`<div class="panel">${tbl(['Bidhaa','Belo nzima','Nusu belo','Jumla','Rejareja'],rows)}</div><button class="btn" id="savePrices">Hifadhi bei</button><p><button class="btn alt" id="resetData">Rudisha data ya mfano</button></p>`},
-  bind(){$('#savePrices').onclick=()=>{document.querySelectorAll('[data-id]').forEach(e=>{Store.state.items.find(i=>i.id===e.dataset.id)[e.dataset.k]=+e.value||0});Store.save();toast('Bei zimehifadhiwa.')};
-   $('#resetData').onclick=function(){if(!this.dataset.sure){this.dataset.sure=1;this.textContent='Bonyeza tena kuthibitisha';return}Store.reset();toast('Data ya mfano imerudishwa.');go()}}}
+  return head('Bei','Bei za belo na nusu belo ni kwa belo. Jumla na rejareja ni kwa kipande.')+`<div class="panel">${tbl(['Bidhaa','Belo nzima','Nusu belo','Jumla','Rejareja'],rows)}</div><button class="btn" id="savePrices">Hifadhi bei</button><p class="note">Data inaanza tupu. Rekodi mpya zitahifadhiwa kwenye Supabase.</p>`},
+  bind(){$('#savePrices').onclick=async()=>{document.querySelectorAll('[data-id]').forEach(e=>{Store.state.items.find(i=>i.id===e.dataset.id)[e.dataset.k]=+e.value||0});try{await Store.save();toast('Bei zimehifadhiwa.')}catch(e){toast('Hitilafu: '+e.message)}}}}
 };
 
 /* ===== 5. Menyu na uelekezaji ===== */
 const ORDER=['home','sell','receive','stock','pricing'];
 const allowed=()=>ORDER.filter(k=>Views[k].roles.includes(Store.role));
 function go(to){if(to&&location.hash!=='#'+to){location.hash=to;return}draw()}
-function draw(){const ok=allowed();let k=location.hash.slice(1);if(!ok.includes(k)){k=Store.role==='owner'?'home':'sell';history.replaceState(null,'','#'+k)}
+function draw(){$('#nav').style.display='flex';const ok=allowed();let k=location.hash.slice(1);if(!ok.includes(k)){k=Store.role==='owner'?'home':'sell';history.replaceState(null,'','#'+k)}
  const nv=$('#nav'),sl=nv.scrollLeft;nv.innerHTML=ok.map(x=>`<a href="#${x}" class="${x===k?'on':''}">${Views[x].t}</a>`).join('');nv.scrollLeft=sl;
  const on=nv.querySelector('.on');if(on&&(on.offsetLeft<nv.scrollLeft||on.offsetLeft+on.offsetWidth>nv.scrollLeft+nv.clientWidth))nv.scrollLeft=Math.max(0,on.offsetLeft-16);
  $('#app').innerHTML=Views[k].render();if(Views[k].bind)Views[k].bind();window.scrollTo(0,0)}
-$('#role').onchange=e=>{Store.setRole(e.target.value);history.replaceState(null,'',location.pathname);draw()};
-addEventListener('hashchange',draw);
+function renderLogin(message=''){
+ $('#nav').style.display='none';$('#logout').style.display='none';$('#roleLabel').textContent='';
+ $('#app').innerHTML=`<section id="authBox"><h1>Ingia Twinnie ERP</h1><p class="sub">Tumia akaunti uliyopewa na mmiliki wa mfumo.</p>${message?'<p class="note" style="color:var(--bad)">'+esc(message)+'</p>':''}<form id="loginForm" class="f"><div><label for="email">Email</label><input id="email" type="email" autocomplete="username" required></div><div><label for="password">Password</label><input id="password" type="password" autocomplete="current-password" required></div><button class="btn" type="submit">Ingia</button></form><p class="note">Tumia email na password uliyopewa na mmiliki.</p></section>`;
+ $('#loginForm').onsubmit=async e=>{e.preventDefault();const b=e.submitter;b.disabled=true;b.textContent='Inaingia...';try{await Store.login($('#email').value.trim(),$('#password').value)}catch(err){renderLogin('Imeshindikana kuingia: '+err.message)}};
+}
+$('#logout').onclick=()=>Store.logout();
+addEventListener('hashchange',()=>{if(Store.user)draw()});
 ['gesturestart','gesturechange','gestureend'].forEach(g=>document.addEventListener(g,e=>e.preventDefault()));
-Store.load();$('#role').value=Store.role;draw();
+Store.init().catch(e=>renderLogin('Hitilafu ya kuunganisha: '+e.message));
 </script>
 </body>
 </html>
