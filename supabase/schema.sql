@@ -2,7 +2,7 @@
 create table if not exists public.profiles (
   id uuid primary key references auth.users(id) on delete cascade,
   display_name text not null default '',
-  role text not null default 'cashier' check (role in ('owner','cashier')),
+  role text not null default 'cashier' check (role in ('owner','cashier','developer')),
   created_at timestamptz not null default now()
 );
 create table if not exists public.erp_state (
