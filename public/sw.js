@@ -1,4 +1,4 @@
-const CACHE_NAME = "twinie-static-v1";
+const CACHE_NAME = "twinie-static-v2";
 const APP_SHELL = ["/", "/manifest.webmanifest", "/app-icon.svg"];
 
 self.addEventListener("install", (event) => {
