@@ -336,7 +336,7 @@ const Views={
  <section class="panel pad"><h2>Passkey / Biometric login</h2><p class="note">Face ID, Touch ID, fingerprint au PIN ya kifaa.</p><button class="btn" id="addPasskey" type="button">Sajili Passkey kwenye kifaa hiki</button><div id="passkeyList" class="passkey-list"><p class="note">Inapakia...</p></div></section>
  <section class="panel pad"><h2>Arifa za mauzo</h2><p class="note">Washa arifa kwenye kifaa hiki ili upokee taarifa kila Cashier anapohifadhi mauzo, hata app ikiwa imefungwa.</p><button class="btn" id="enableSalePush" type="button">Washa arifa za mauzo kwenye kifaa hiki</button><p class="note" id="pushStatus" aria-live="polite"></p></section>
    </div>`},
- bind(){const theme=n=>{document.documentElement.dataset.theme=n;try{localStorage.setItem('twinie-theme',n)}catch(e){}toast('Muonekano umebadilishwa.')};$('#themeGold').onclick=()=>theme('gold');$('#themeGreen').onclick=()=>theme('emerald');
+ bind(){const theme=n=>{document.documentElement.dataset.theme=n;try{localStorage.setItem('twinie-theme',n)}catch(e){}};$('#themeGold').onclick=()=>theme('gold');$('#themeGreen').onclick=()=>theme('emerald');
  ['ownerNewPass','ownerConfirmPass','cashierNewPass'].forEach(id=>{const b=document.querySelector('[data-eye="'+id+'"]');if(b)b.onclick=()=>togglePassword(id)});
  const validateOwnerPass=()=>{const p=$('#ownerNewPass').value,c=$('#ownerConfirmPass').value;$('#ownerPassRule').textContent=p.length>=10?'✓ Nenosiri linatimiza masharti.':'• Angalau herufi 10.';$('#ownerPassRule').style.color=p.length>=10?'var(--ok)':'var(--mut)';$('#ownerPassMatch').textContent=c?(p===c?'✓ Nenosiri zinafanana.':'• Nenosiri hazifanani.'):'';$('#ownerPassMatch').style.color=p===c&&c?'var(--ok)':'var(--mut)'};$('#ownerNewPass').oninput=validateOwnerPass;$('#ownerConfirmPass').oninput=validateOwnerPass;$('#cashierNewPass').oninput=()=>{const ok=$('#cashierNewPass').value.length>=10;$('#cashierPassRule').textContent=ok?'✓ Nenosiri linatimiza masharti.':'• Angalau herufi 10.';$('#cashierPassRule').style.color=ok?'var(--ok)':'var(--mut)'};
 
@@ -393,7 +393,7 @@ function renderLogin(message=''){
  const pk=document.createElement('button');pk.type='button';pk.className='btn alt';pk.style='width:100%;margin-top:12px';pk.textContent='Ingia kwa Passkey';pk.onclick=async()=>{pk.disabled=true;pk.textContent='Thibitisha Passkey...';try{await Store.signInPasskey()}catch(err){renderLogin('Imeshindikana kuingia kwa Passkey: '+err.message)}finally{if(document.body.contains(pk)){pk.disabled=false;pk.textContent='Ingia kwa Passkey'}}};$('#loginForm').after(pk);
 }
 $('#logout').onclick=()=>Store.logout();
-$('#th').onclick=()=>{const n=document.documentElement.dataset.theme==='gold'?'emerald':'gold';document.documentElement.dataset.theme=n;try{localStorage.setItem('twinie-theme',n)}catch(e){}toast(n==='gold'?'Theme: Dhahabu Usiku':'Theme: Zumaridi Mchana')};
+$('#th').onclick=()=>{const n=document.documentElement.dataset.theme==='gold'?'emerald':'gold';document.documentElement.dataset.theme=n;try{localStorage.setItem('twinie-theme',n)}catch(e){}};
 $('#rf').onclick=async()=>{const b=$('#rf');b.disabled=true;try{await Store.loadRemote();toast('Data zimesasishwa.')}catch(e){toast('Imeshindikana kusasisha: '+e.message)}finally{b.disabled=false}};
 addEventListener('hashchange',()=>{if(Store.user)draw()});
 ['gesturestart','gesturechange','gestureend'].forEach(g=>document.addEventListener(g,e=>e.preventDefault()));
