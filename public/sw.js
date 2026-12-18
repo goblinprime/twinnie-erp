@@ -1,5 +1,5 @@
-const CACHE_NAME = "twinie-static-v2";
-const APP_SHELL = ["/", "/manifest.webmanifest", "/app-icon.svg"];
+const CACHE_NAME = "twinie-static-v3";
+const APP_SHELL = ["/", "/manifest.webmanifest", "/app-icon.svg?v=3"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(APP_SHELL)));
@@ -21,8 +21,8 @@ self.addEventListener("push", (event) => {
   try { data = event.data ? event.data.json() : {}; } catch { data = { body: event.data?.text() || "Kuna mauzo mapya." }; }
   event.waitUntil(self.registration.showNotification(data.title || "Twinie Mtumba Store", {
     body: data.body || "Cashier amerekodi mauzo mapya.",
-    icon: "/app-icon.svg",
-    badge: "/app-icon.svg",
+    icon: "/app-icon.svg?v=3",
+    badge: "/app-icon.svg?v=3",
     tag: data.tag || "twinie-sale",
     renotify: true,
     data: { url: data.url || "/#home" },
