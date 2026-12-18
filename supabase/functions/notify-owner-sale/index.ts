@@ -2,6 +2,9 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.105.0";
 import webpush from "npm:web-push@3.6.7";
 
 const allowedOrigins = new Set([
+  "https://www.twinnie.store",
+  "https://twinnie.store",
+  "https://twinnie-git-main-goblinprime.vercel.app",
   "https://twinnie-orpin.vercel.app",
   "https://twinnie-q26risc44-goblinprime.vercel.app",
   "https://twinnie-git-feature-pwa-install-owner-sale-n-796fa7-goblinprime.vercel.app",
